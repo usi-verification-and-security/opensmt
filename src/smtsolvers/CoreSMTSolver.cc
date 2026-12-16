@@ -460,7 +460,7 @@ void CoreSMTSolver::cancelUntilVarTempInit( Var v )
     assigns[v] = l_Undef;
 
     trail.shrink(trail.size( ) - c );
-    theory_handler.backtrack(trail.size());
+    theory_handler.backtrack(trail.size(), true);
 }
 
 void CoreSMTSolver::cancelUntilVarTempDone( )

@@ -89,7 +89,8 @@ public:
     void    declareAtom       (PTRef tr);
     void    informNewSplit    (PTRef tr); // Splitting variable data structure updates (e.g., recompute bounds list)
     TRes    check             (bool);       // Check trail in the theories
-    void    backtrack         (int);        // Remove literals that are not anymore on the trail
+    void backtrack(int, bool temporary = false); // Remove literals that are not anymore on the trail (temporary: the
+                                                 // same will be asserted again)
 
 protected:
 
@@ -120,6 +121,7 @@ public:
     vec< PTRef >        stack;                    // Stacked atoms
 protected:
     size_t              checked_trail_size;       // Store last size of the trail checked by the solvers
+    size_t consistent_stack_size = 0;             // Size of the stack at the last satisfiable check of the solvers
 
     inline lbool value (Lit p, vec<lbool>& assigns) const;// { return assigns[var(p)] ^ sign(p); }
 
