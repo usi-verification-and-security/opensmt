@@ -18,11 +18,13 @@
 
 namespace opensmt {
 
-void THandler::backtrack(int lev)
-{
+void THandler::backtrack(int lev, bool temporary) {
     unsigned int backTrackPointsCounter = 0;
+    // The solvers may not be consistent with atoms asserted after the last satisfiable check:
+    // if some of them are to be kept, undo all of them (they are asserted again from the trail)
+    std::size_t const target = std::min(static_cast<std::size_t>(lev > 0 ? lev : 0), consistent_stack_size);
     // Undoes the state of theory atoms if needed
-    while ( (int)stack.size( ) > (lev > 0 ? lev : 0) ) {
+    while (stack.size_() > target) {
         PTRef e = stack.last();
         stack.pop();
 
@@ -38,6 +40,7 @@ void THandler::backtrack(int lev)
     }
 
     checked_trail_size = stack.size( );
+    if (not temporary) { consistent_stack_size = stack.size_(); }
 }
 
 // Push newly found literals from trail to the solvers
@@ -78,9 +81,10 @@ bool THandler::assertLits(const vec<Lit> & trail)
 
 // Check the assignment with equality solver
 TRes THandler::check(bool complete) {
-    return getSolverHandler().check(complete);
-//  if ( complete && config.certification_level > 2 )
-//    verifyCallWithExternalTool( res, trail.size( ) - 1 );
+    TRes res = getSolverHandler().check(complete);
+    // An unsatisfiable check may restore the previous state of the solvers
+    if (res != TRes::UNSAT) { consistent_stack_size = stack.size_(); }
+    return res;
 }
 
 std::vector<vec<Lit>> THandler::getNewSplits() {

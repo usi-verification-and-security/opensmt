@@ -460,7 +460,7 @@ void CoreSMTSolver::cancelUntilVarTempInit( Var v )
     assigns[v] = l_Undef;
 
     trail.shrink(trail.size( ) - c );
-    theory_handler.backtrack(trail.size());
+    theory_handler.backtrack(trail.size(), true);
 }
 
 void CoreSMTSolver::cancelUntilVarTempDone( )
@@ -1346,6 +1346,14 @@ bool CoreSMTSolver::okContinue() const
     return not stopped() and not globallyStopped();
 }
 
+bool CoreSMTSolver::undecidedAssumptions() const {
+    // Usually stops at the first one; the true ones skipped here are then passed by the assumption loop in search
+    for (int i = decisionLevel(); i < assumptions.size(); i++) {
+        if (value(assumptions[i]) != l_True) { return true; }
+    }
+    return false;
+}
+
 void CoreSMTSolver::learntSizeAdjust() {
     if (--learntsize_adjust_cnt == 0) {
         learntsize_adjust_confl *= learntsize_adjust_inc;
@@ -1404,7 +1412,8 @@ lbool CoreSMTSolver::search(int nof_conflicts)
 #endif
     // (Incomplete) Check of Level-0 atoms
 
-    TPropRes res = checkTheory(false, conflictC);
+    // Not before the assumptions are decided
+    TPropRes res = undecidedAssumptions() ? TPropRes::Decide : checkTheory(false, conflictC);
     if (res == TPropRes::Unsat) {
         return zeroLevelConflictHandler();
     }
@@ -1507,7 +1516,9 @@ lbool CoreSMTSolver::search(int nof_conflicts)
 
             // Early Pruning Call
             // Step 1: check if the current assignment is theory-consistent
-            switch (checkTheory(false, conflictC)) {
+            // Not before the assumptions are decided: a partial theory problem can be much harder
+            TPropRes const earlyRes = undecidedAssumptions() ? TPropRes::Decide : checkTheory(false, conflictC);
+            switch (earlyRes) {
                 case TPropRes::Unsat:
                     return zeroLevelConflictHandler();
                 case TPropRes::Propagate:
