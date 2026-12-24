@@ -9,6 +9,7 @@
 
 #include "LAVar.h"
 
+#include <common/numbers/FastInteger.h>
 #include <common/numbers/Real.h>
 #include <common/polynomials/Polynomial.h>
 
@@ -57,19 +58,58 @@ public:
 
     using Polynomial = PolynomialT<LVRef>;
 
+    // A fraction-free row: the basic variable equals (sum of coeff * var) / den, where the coefficients are integers,
+    // den > 0, and the greatest common divisor of all the coefficients and den is 1.
+    // Compared to rational coefficients, it avoids normalizing each coefficient separately (a gcd per operation).
+    class Row {
+    public:
+        struct Term {
+            LVRef var;
+            FastInteger coeff;
+        };
+        using terms_t = std::vector<Term>; // Terms are ordered by variable id
+
+        Row() = default;
+        explicit Row(Polynomial const & poly);
+
+        FastInteger const & getDen() const { return den; }
+        // The rational coefficient of the term
+        Real getCoeff(Term const & term) const;
+        Real getCoeff(LVRef var) const;
+
+        std::size_t size() const { return terms.size(); }
+        bool contains(LVRef var) const { return findTermForVar(var) != terms.end(); }
+
+        terms_t::const_iterator begin() const { return terms.cbegin(); }
+        terms_t::const_iterator end() const { return terms.cend(); }
+
+    private:
+        friend class Tableau;
+
+        terms_t::const_iterator findTermForVar(LVRef var) const;
+        terms_t::iterator findTermForVar(LVRef var);
+        FastInteger removeVar(LVRef var);
+        // Divides the coefficients and den by their greatest common divisor
+        void reduce();
+        // debug
+        bool isWellFormed() const;
+
+        terms_t terms;
+        FastInteger den{1};
+    };
+
     // using column_t = std::unordered_set<LVRef, LVRefHash>;
     using column_t = Column;
-    using rows_t = std::vector<std::unique_ptr<Polynomial>>;
+    using rows_t = std::vector<std::unique_ptr<Row>>;
 
     void newNonbasicVar(LVRef v);
     void nonbasicVar(LVRef v);
     void newRow(LVRef v, std::unique_ptr<Polynomial> poly);
     std::size_t getNumOfCols() const;
     std::size_t getPolySize(LVRef basicVar) const;
-    Real const & getCoeff(LVRef basicVar, LVRef nonBasicVar) const;
+    Real getCoeff(LVRef basicVar, LVRef nonBasicVar) const;
     column_t const & getColumn(LVRef nonBasicVar) const;
-    Polynomial const & getRowPoly(LVRef basicVar) const;
-    Polynomial & getRowPoly(LVRef basicVar);
+    Row const & getRow(LVRef basicVar) const;
     rows_t const & getRows() const;
 
     void clear();
@@ -97,8 +137,9 @@ private:
 
     void ensureTableauReadyFor(LVRef v);
 
-    void addRow(LVRef v, std::unique_ptr<Polynomial> p);
-    std::unique_ptr<Polynomial> removeRow(LVRef v);
+    Row & getMutableRow(LVRef basicVar);
+    void addRow(LVRef v, std::unique_ptr<Row> row);
+    std::unique_ptr<Row> removeRow(LVRef v);
     void moveRowFromTo(LVRef from, LVRef to);
     void moveColFromTo(LVRef from, LVRef to);
     void addRowToColumn(LVRef row, LVRef col) {
@@ -114,13 +155,16 @@ private:
         cols[col.x]->clear();
     }
     void normalizeRow(LVRef row);
+    // Substitutes `var`, whose coefficient in `row` is `coeff` (already removed from `row`), by the row `varRow`
+    template<typename ADD, typename REM>
+    void substitute(Row & row, FastInteger const & coeff, Row const & varRow, ADD informAdded, REM informRemoved);
 
     std::vector<std::unique_ptr<column_t>> cols;
     rows_t rows;
 
     std::vector<VarType> varTypes;
 
-    Tableau::Polynomial::poly_t tmp_storage;
+    Row::terms_t tmp_storage;
 };
 } // namespace opensmt
 

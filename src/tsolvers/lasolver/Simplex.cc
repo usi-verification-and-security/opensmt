@@ -145,7 +145,7 @@ LVRef Simplex::findNonBasicForPivotByHeuristic(LVRef basicVar) {
     LVRef v_found = LVRef::Undef;
     if (isModelOutOfLowerBound(basicVar)) {
 
-        for (auto const & term : tableau.getRowPoly(basicVar)) {
+        for (auto const & term : tableau.getRow(basicVar)) {
             auto var = term.var;
             assert(tableau.isNonBasic(var));
             assert(var != basicVar);
@@ -165,7 +165,7 @@ LVRef Simplex::findNonBasicForPivotByHeuristic(LVRef basicVar) {
         }
     } else if (isModelOutOfUpperBound(basicVar)) {
 
-        for (auto const & term : tableau.getRowPoly(basicVar)) {
+        for (auto const & term : tableau.getRow(basicVar)) {
             auto var = term.var;
             assert(tableau.isNonBasic(var));
             assert(var != basicVar);
@@ -198,7 +198,7 @@ LVRef Simplex::findNonBasicForPivotByBland(LVRef basicVar) {
         // For the Bland rule
         auto curr_var_id_y = max_var_id;
         // look for nonbasic terms to fix the breaking of the bound
-        for (auto const & term : tableau.getRowPoly(basicVar)) {
+        for (auto const & term : tableau.getRow(basicVar)) {
             auto y = term.var;
             assert(basicVar != y);
             assert(tableau.isNonBasic(y));
@@ -214,7 +214,7 @@ LVRef Simplex::findNonBasicForPivotByBland(LVRef basicVar) {
     } else if (isModelOutOfUpperBound(basicVar)) {
         auto curr_var_id_y = max_var_id;
         // look for nonbasic terms to fix the unbounding
-        for (auto const & term : tableau.getRowPoly(basicVar)) {
+        for (auto const & term : tableau.getRow(basicVar)) {
             auto y = term.var;
             assert(basicVar != y);
             assert(tableau.isNonBasic(y));
@@ -321,13 +321,13 @@ void Simplex::updateValues(LVRef const bv, LVRef const nv) {
 //
 Simplex::Explanation Simplex::getConflictingBounds(LVRef x, bool conflictOnLower) {
     LABoundRef br_f = conflictOnLower ? model->readLBoundRef(x) : model->readUBoundRef(x);
-    auto const & row = tableau.getRowPoly(x);
+    auto const & row = tableau.getRow(x);
     Explanation expl;
     expl.reserve(row.size() + 1);
     expl.push_back({br_f, 1});
     // add all bounds for polynomial elements which limit the given bound
     for (auto const & term : row) {
-        Real const & coeff = term.coeff;
+        Real const coeff = row.getCoeff(term);
         auto const var = term.var;
         assert(!coeff.isZero() && var != x);
         if (isNegative(coeff)) {
@@ -357,9 +357,11 @@ bool Simplex::checkValueConsistency() const {
 bool Simplex::valueConsistent(LVRef v) const {
     Delta const & value = model->read(v);
     Delta sum(0);
-    for (auto & term : tableau.getRowPoly(v)) {
-        sum += term.coeff * model->read(term.var);
+    auto const & row = tableau.getRow(v);
+    for (auto & term : row) {
+        sum += term.coeff.toRational() * model->read(term.var);
     }
+    if (not row.getDen().isOne()) { sum = sum / row.getDen().toRational(); }
 
     assert(value == sum);
     return value == sum;
@@ -471,10 +473,12 @@ void Simplex::quasiToBasic(LVRef it) {
     // consistent one Fix the last consistent value for this var, then fix the current value of the var
     Delta val; // initialized to 0
     assert(model->changed_vars_vec.size() == 0);
-    for (auto const & term : tableau.getRowPoly(it)) {
+    auto const & row = tableau.getRow(it);
+    for (auto const & term : row) {
         assert(model->read(term.var) == model->readBackupValue(term.var));
-        val += term.coeff * model->read(term.var);
+        val += term.coeff.toRational() * model->read(term.var);
     }
+    if (not row.getDen().isOne()) { val = val / row.getDen().toRational(); }
     model->restoreVarWithValue(it, std::move(val));
 }
 
