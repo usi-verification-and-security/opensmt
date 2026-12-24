@@ -1,5 +1,7 @@
 target_sources(common
 PUBLIC
+    "${CMAKE_CURRENT_LIST_DIR}/FastInteger.cc"
+    "${CMAKE_CURRENT_LIST_DIR}/FastInteger.h"
     "${CMAKE_CURRENT_LIST_DIR}/FastRational.cc"
     "${CMAKE_CURRENT_LIST_DIR}/Integer.h"
     "${CMAKE_CURRENT_LIST_DIR}/Number.h"
@@ -9,6 +11,7 @@ PRIVATE
 )
 
 install(FILES
+        ${CMAKE_CURRENT_LIST_DIR}/FastInteger.h
         ${CMAKE_CURRENT_LIST_DIR}/Integer.h
         ${CMAKE_CURRENT_LIST_DIR}/Number.h
         ${CMAKE_CURRENT_LIST_DIR}/FastRational.h

@@ -2,6 +2,7 @@ include(GoogleTest)
 add_executable(LRATest)
 target_sources(LRATest
     PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/test_Rationals.cc"
+    PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/test_FastInteger.cc"
 #    PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/test_Delta.cc"
     PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/test_Polynomial.cc"
     )
